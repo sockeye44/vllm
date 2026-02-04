@@ -242,11 +242,22 @@ class InputProcessor:
 
             if len(data_items) > 0:
                 if len(uuid_items) > 0 and len(data_items) != len(uuid_items):
-                    raise ValueError(
-                        f"If given, multi_modal_uuids[{modality!r}] must have "
-                        f"same length as multi_modal_data[{modality!r}], but "
-                        f"got {len(uuid_items)} vs {len(data_items)}."
-                    )
+                    if len(uuid_items) == 1 and modality == "vision_chunk":
+                        # Kimi/K2.5 may emit a single UUID for a video prompt that
+                        # expands into multiple vision chunks. To preserve caching
+                        # while avoiding hard failures, broadcast the UUID to all
+                        # chunks and normalize the prompt in-place.
+                        uuid_items = uuid_items * len(data_items)
+                        mm_uuids_parsed[modality] = uuid_items
+                        if "multi_modal_uuids" not in prompt or prompt["multi_modal_uuids"] is None:
+                            prompt["multi_modal_uuids"] = {}
+                        prompt["multi_modal_uuids"][modality] = uuid_items
+                    else:
+                        raise ValueError(
+                            f"If given, multi_modal_uuids[{modality!r}] must have "
+                            f"same length as multi_modal_data[{modality!r}], but "
+                            f"got {len(uuid_items)} vs {len(data_items)}."
+                        )
 
                 for i, item in enumerate(data_items):
                     if item is None:
